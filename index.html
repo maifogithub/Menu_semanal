@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planificador de Menú Semanal</title>
+
+  <!-- Tailwind CSS desde CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    .glass {
+      background: rgba(255,255,255,.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .scrollbar-thin::-webkit-scrollbar { height: 10px; width: 10px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 999px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: rgba(0,0,0,.06); border-radius: 999px; }
+  </style>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-emerald-50 via-sky-50 to-violet-50 text-slate-800">
+  <header class="max-w-6xl mx-auto px-4 pt-8 pb-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+          Planificador de Menú Semanal
+        </h1>
+        <p class="mt-2 text-slate-600">
+          Escribe tu comida y tu cena para cada día. Genera ideas saludables y crea tu lista de la compra.
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <button id="btnSuggest"
+          class="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold
+                 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:scale-[0.99] transition">
+          Sugerencias saludables
+        </button>
+
+        <button id="btnClear"
+          class="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold
+                 bg-white text-slate-800 border border-slate-200 shadow-sm hover:bg-slate-50 active:scale-[0.99] transition">
+          Limpiar todo
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="glass rounded-3xl border border-white/60 shadow-sm p-4 lg:col-span-2">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Menú de la semana</h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Días en filas y comida/cena en columnas para celdas más anchas.
+            </p>
+          </div>
+
+          <div class="text-xs text-slate-500 bg-white/60 border border-white/60 rounded-2xl px-3 py-2">
+            Guardado automático en tu navegador
+          </div>
+        </div>
+
+        <div class="mt-4 overflow-x-auto scrollbar-thin">
+          <table class="min-w-[900px] w-full border-separate border-spacing-0">
+            <thead>
+              <tr class="sticky top-0">
+                <th class="bg-white/80 border border-slate-200 rounded-tl-2xl p-3 text-left w-44">Día</th>
+                <th class="bg-white/80 border border-slate-200 p-3 text-left w-[420px]">Comida</th>
+                <th class="bg-white/80 border border-slate-200 rounded-tr-2xl p-3 text-left w-[420px]">Cena</th>
+              </tr>
+            </thead>
+
+            <tbody id="menuBody">
+              <!-- Se genera por JS para evitar repetir markup -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-4 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
+          <div class="text-sm text-slate-600">
+            Consejo: cenas ligeras (proteína + verduras), sin carbohidratos.
+          </div>
+          <div class="text-xs text-slate-500">
+            Atajo: Tab para moverte rápido.
+          </div>
+        </div>
+      </div>
+
+      <aside class="glass rounded-3xl border border-white/60 shadow-sm p-4">
+        <h2 class="text-lg font-bold">Cómo usar</h2>
+        <ol class="mt-3 space-y-2 text-sm text-slate-700 list-decimal list-inside">
+          <li>Escribe un plato en cada celda (comida y cena).</li>
+          <li>Pulsa “Sugerencias saludables” para rellenar automáticamente cumpliendo reglas.</li>
+          <li>Pulsa “Generar lista” para crear la compra basada en tus platos.</li>
+          <li>Puedes editar el diccionario de ingredientes para afinar tu lista.</li>
+          <li>Pulsa “Limpiar todo” para empezar de nuevo.</li>
+        </ol>
+
+        <div class="mt-4 rounded-2xl border border-slate-200 bg-white/70 p-3">
+          <p class="text-sm text-slate-700">
+            La app guarda el menú en tu navegador (localStorage).
+          </p>
+        </div>
+      </aside>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pb-10">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <section class="glass rounded-3xl border border-white/60 shadow-sm p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Lista de la compra</h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Se genera a partir de los platos elegidos usando un diccionario simple de ingredientes.
+            </p>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btnBuildList"
+              class="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold
+                     bg-sky-600 text-white shadow-sm hover:bg-sky-700 active:scale-[0.99] transition">
+              Generar lista
+            </button>
+            <button id="btnCopyList"
+              class="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold
+                     bg-white text-slate-800 border border-slate-200 shadow-sm hover:bg-slate-50 active:scale-[0.99] transition">
+              Copiar
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold">Resultado</h3>
+            <span id="listMeta" class="text-xs text-slate-500"></span>
+          </div>
+
+          <div class="mt-2 rounded-2xl border border-slate-200 bg-white/80 p-3 min-h-[180px]">
+            <ul id="shoppingList" class="space-y-2 text-sm"></ul>
+            <p id="emptyListHint" class="text-sm text-slate-500">
+              Aún no hay lista. Pulsa “Generar lista”.
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-4 text-xs text-slate-500">
+          Si un plato no existe en el diccionario, la app intentará extraer ingredientes por palabras clave.
+        </div>
+      </section>
+
+      <section class="glass rounded-3xl border border-white/60 shadow-sm p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Diccionario de ingredientes</h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Edita este JSON para personalizar la lista de la compra.
+            </p>
+          </div>
+
+          <div class="flex gap-2">
+            <button id="btnResetDict"
+              class="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold
+                     bg-white text-slate-800 border border-slate-200 shadow-sm hover:bg-slate-50 active:scale-[0.99] transition">
+              Restaurar
+            </button>
+            <button id="btnSaveDict"
+              class="inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold
+                     bg-violet-600 text-white shadow-sm hover:bg-violet-700 active:scale-[0.99] transition">
+              Guardar
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <textarea id="dictEditor"
+            class="w-full min-h-[360px] rounded-2xl border border-slate-200 bg-white/85 p-3 font-mono text-xs
+                   focus:outline-none focus:ring-2 focus:ring-violet-200"
+            spellcheck="false"></textarea>
+          <p id="dictStatus" class="mt-2 text-sm"></p>
+        </div>
+      </section>
+    </div>
+
+    <footer class="mt-6 text-center text-xs text-slate-500">
+      Guarda este archivo como .html y ábrelo con doble clic.
+    </footer>
+  </main>
+
+  <script>
+    /***********************
+     * Datos base
+     ***********************/
+    const DAYS = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
+
+    // Categorías para evitar mismo "tipo" en días consecutivos (solo para sugerencias)
+    const SUGGESTIONS = {
+      comida: [
+        { name: "Ensalada completa (hojas verdes + tomate + atún)", category: "ensalada" },
+        { name: "Pescado al horno + verduras", category: "pescado" },
+        { name: "Lentejas con verduras", category: "legumbre" },
+        { name: "Bowl: quinoa + pollo + verduras", category: "bowl" },
+        { name: "Pasta integral + salsa de tomate + pavo", category: "pasta" },
+        { name: "Arroz integral + salteado de verduras + tofu", category: "arroz" },
+        { name: "Garbanzos salteados con espinacas", category: "legumbre" },
+        { name: "Tostadas integrales con aguacate + huevo", category: "tostada" },
+        { name: "Curry de verduras + garbanzos", category: "curry" },
+        { name: "Salteado de verduras + ternera magra", category: "salteado" },
+        { name: "Pimientos rellenos de quinoa y verduras", category: "relleno" },
+        { name: "Paella saludable (más verdura, menos arroz)", category: "arroz" }
+      ],
+      // CENAS sin carbohidratos
+      cena: [
+        { name: "Omelette + ensalada", category: "huevo" },
+        { name: "Ensalada con atún", category: "pescado" },
+        { name: "Salmón al horno + ensalada", category: "pescado" },
+        { name: "Pollo a la plancha + verduras", category: "pollo" },
+        { name: "Ternera magra + ensalada", category: "carne" },
+        { name: "Tofu salteado + verduras", category: "tofu" },
+        { name: "Crema de verduras + huevo", category: "crema" },
+        { name: "Revuelto de champiñones + ensalada", category: "huevo" },
+        { name: "Ensalada grande con pavo", category: "ensalada" }
+      ]
+    };
+
+    const DINNER_CARB_WORDS = [
+      "arroz","pasta","quinoa","pan","tortilla","tortillas","patata","papas","batata",
+      "cuscus","couscous","fideos","noodles","pizza","burrito","wrap","tostada","tostadas"
+    ];
+
+    const DEFAULT_DICT = {
+      "Ensalada completa (hojas verdes + tomate + atún)": ["hojas verdes", "tomate", "atún", "aceite de oliva"],
+      "Pescado al horno + verduras": ["pescado", "verduras", "ajo", "aceite de oliva", "limón"],
+      "Lentejas con verduras": ["lentejas", "zanahoria", "cebolla", "pimiento", "ajo"],
+      "Bowl: quinoa + pollo + verduras": ["quinoa", "pollo", "verduras", "aceite de oliva"],
+      "Pasta integral + salsa de tomate + pavo": ["pasta integral", "tomate triturado", "pavo", "ajo", "cebolla"],
+      "Arroz integral + salteado de verduras + tofu": ["arroz integral", "verduras", "tofu", "salsa de soja"],
+      "Garbanzos salteados con espinacas": ["garbanzos", "espinacas", "ajo", "aceite de oliva"],
+      "Tostadas integrales con aguacate + huevo": ["pan integral", "aguacate", "huevos"],
+      "Curry de verduras + garbanzos": ["verduras", "garbanzos", "curry/especias", "leche de coco (opcional)"],
+      "Salteado de verduras + ternera magra": ["verduras", "ternera magra", "salsa de soja"],
+      "Pimientos rellenos de quinoa y verduras": ["pimientos", "quinoa", "verduras"],
+      "Paella saludable (más verdura, menos arroz)": ["arroz", "verduras", "caldo", "especias"],
+
+      "Omelette + ensalada": ["huevos", "hojas verdes", "tomate", "aceite de oliva"],
+      "Ensalada con atún": ["hojas verdes", "tomate", "atún", "aceite de oliva"],
+      "Salmón al horno + ensalada": ["salmón", "hojas verdes", "tomate", "limón"],
+      "Pollo a la plancha + verduras": ["pollo", "verduras", "aceite de oliva"],
+      "Ternera magra + ensalada": ["ternera magra", "hojas verdes", "tomate"],
+      "Tofu salteado + verduras": ["tofu", "verduras", "salsa de soja"],
+      "Crema de verduras + huevo": ["verduras", "huevos"],
+      "Revuelto de champiñones + ensalada": ["huevos", "champiñones", "hojas verdes", "tomate"],
+      "Ensalada grande con pavo": ["hojas verdes", "tomate", "pavo", "aceite de oliva"]
+    };
+
+    const KEYWORDS = [
+      ["pollo", "pollo"],
+      ["pavo", "pavo"],
+      ["ternera", "ternera magra"],
+      ["huevo", "huevos"],
+      ["omelette", "huevos"],
+      ["tortilla", "huevos"],
+      ["pescado", "pescado"],
+      ["salmon", "salmón"],
+      ["salmón", "salmón"],
+      ["atun", "atún"],
+      ["atún", "atún"],
+      ["tomate", "tomate"],
+      ["espinaca", "espinacas"],
+      ["espinacas", "espinacas"],
+      ["ensalada", "hojas verdes"],
+      ["arroz", "arroz"],
+      ["quinoa", "quinoa"],
+      ["pasta", "pasta"],
+      ["lenteja", "lentejas"],
+      ["lentejas", "lentejas"],
+      ["garbanzo", "garbanzos"],
+      ["garbanzos", "garbanzos"],
+      ["verdura", "verduras"],
+      ["verduras", "verduras"],
+      ["brocoli", "brócoli"],
+      ["brócoli", "brócoli"],
+      ["aguacate", "aguacate"],
+      ["aceite", "aceite de oliva"],
+      ["limon", "limón"],
+      ["limón", "limón"],
+      ["cebolla", "cebolla"],
+      ["ajo", "ajo"],
+      ["champi", "champiñones"]
+    ];
+
+    const STORAGE_KEY_MENU = "menuPlanner:v3:menu";
+    const STORAGE_KEY_DICT = "menuPlanner:v3:dict";
+
+    /***********************
+     * Render tabla (días en filas)
+     ***********************/
+    function renderMenuTable() {
+      const tbody = document.getElementById("menuBody");
+      tbody.innerHTML = "";
+
+      for (let day = 0; day < 7; day++) {
+        const tr = document.createElement("tr");
+
+        const th = document.createElement("th");
+        th.className = "bg-white/70 border border-slate-200 p-3 text-left font-semibold " + (day === 6 ? "rounded-bl-2xl" : "");
+        th.textContent = DAYS[day];
+        tr.appendChild(th);
+
+        const tdLunch = document.createElement("td");
+        tdLunch.className = "bg-white/60 border border-slate-200 p-2 align-top";
+        tdLunch.innerHTML = `
+          <textarea data-meal="comida" data-day="${day}"
+            class="cellInput w-full min-h-[120px] rounded-xl border border-slate-200 px-3 py-2 bg-white/90
+                   focus:outline-none focus:ring-2 focus:ring-emerald-200 resize-y"
+            placeholder="Escribe la comida..."></textarea>
+        `;
+        tr.appendChild(tdLunch);
+
+        const tdDinner = document.createElement("td");
+        tdDinner.className = "bg-white/60 border border-slate-200 p-2 align-top " + (day === 6 ? "rounded-br-2xl" : "");
+        tdDinner.innerHTML = `
+          <textarea data-meal="cena" data-day="${day}"
+            class="cellInput w-full min-h-[120px] rounded-xl border border-slate-200 px-3 py-2 bg-white/90
+                   focus:outline-none focus:ring-2 focus:ring-violet-200 resize-y"
+            placeholder="Escribe la cena..."></textarea>
+        `;
+        tr.appendChild(tdDinner);
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    /***********************
+     * Helpers
+     ***********************/
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function getInputs() {
+      return Array.from(document.querySelectorAll(".cellInput"));
+    }
+
+    function getMenuState() {
+      const menu = { comida: Array(7).fill(""), cena: Array(7).fill("") };
+      for (const el of getInputs()) {
+        const meal = el.dataset.meal;
+        const day = Number(el.dataset.day);
+        menu[meal][day] = (el.value || "").trim();
+      }
+      return menu;
+    }
+
+    function setMenuState(menu) {
+      for (const el of getInputs()) {
+        const meal = el.dataset.meal;
+        const day = Number(el.dataset.day);
+        el.value = (menu?.[meal]?.[day] ?? "");
+      }
+    }
+
+    function saveMenu() {
+      localStorage.setItem(STORAGE_KEY_MENU, JSON.stringify(getMenuState()));
+    }
+
+    function loadMenu() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_MENU);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    }
+
+    function toast(el, msg, ok=true) {
+      el.textContent = msg;
+      el.className = "mt-2 text-sm " + (ok ? "text-emerald-700" : "text-rose-700");
+    }
+
+    function normalize(s) {
+      return (s || "")
+        .toLowerCase()
+        .normalize("NFD").replace(/\p{Diacritic}/gu, "");
+    }
+
+    function containsAny(text, words) {
+      const t = normalize(text);
+      return words.some(w => t.includes(normalize(w)));
+    }
+
+    /***********************
+     * Diccionario editable
+     ***********************/
+    function loadDict() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DICT);
+        if (!raw) return structuredClone(DEFAULT_DICT);
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return structuredClone(DEFAULT_DICT);
+        return parsed;
+      } catch {
+        return structuredClone(DEFAULT_DICT);
+      }
+    }
+
+    function saveDict(dictObj) {
+      localStorage.setItem(STORAGE_KEY_DICT, JSON.stringify(dictObj));
+    }
+
+    /***********************
+     * Lista de compra
+     ***********************/
+    function buildShoppingList(menu, dictObj) {
+      const ingredients = new Map(); // ingredient -> count
+
+      const addIng = (ing) => {
+        const key = ing.trim();
+        if (!key) return;
+        ingredients.set(key, (ingredients.get(key) || 0) + 1);
+      };
+
+      const allDishes = [];
+      for (const meal of ["comida", "cena"]) {
+        for (let d = 0; d < 7; d++) {
+          const dish = (menu[meal][d] || "").trim();
+          if (dish) allDishes.push(dish);
+        }
+      }
+
+      for (const dish of allDishes) {
+        if (dictObj[dish] && Array.isArray(dictObj[dish])) {
+          dictObj[dish].forEach(addIng);
+          continue;
+        }
+
+        const dishNorm = normalize(dish);
+        let matchedAny = false;
+        for (const [kw, ing] of KEYWORDS) {
+          if (dishNorm.includes(kw)) {
+            addIng(ing);
+            matchedAny = true;
+          }
+        }
+
+        if (!matchedAny) addIng("Revisar ingredientes: " + dish);
+      }
+
+      const items = Array.from(ingredients.entries()).sort((a, b) => {
+        const aQ = a[0].startsWith("Revisar") ? 1 : 0;
+        const bQ = b[0].startsWith("Revisar") ? 1 : 0;
+        if (aQ !== bQ) return aQ - bQ;
+        return a[0].localeCompare(b[0], "es");
+      });
+
+      return { items, dishesCount: allDishes.length };
+    }
+
+    function renderShoppingList(result) {
+      const ul = document.getElementById("shoppingList");
+      const emptyHint = document.getElementById("emptyListHint");
+      const meta = document.getElementById("listMeta");
+
+      ul.innerHTML = "";
+
+      if (!result || result.items.length === 0) {
+        emptyHint.classList.remove("hidden");
+        meta.textContent = "";
+        return;
+      }
+
+      emptyHint.classList.add("hidden");
+
+      for (const [name, count] of result.items) {
+        const li = document.createElement("li");
+        li.className = "flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white/70 px-3 py-2";
+        li.innerHTML = `
+          <span class="leading-snug">${escapeHtml(name)}</span>
+          <span class="shrink-0 text-xs font-semibold rounded-full border border-slate-200 bg-white px-2 py-1 text-slate-700">
+            x${count}
+          </span>
+        `;
+        ul.appendChild(li);
+      }
+
+      meta.textContent = `Platos detectados: ${result.dishesCount} · Ítems: ${result.items.length}`;
+    }
+
+    function escapeHtml(str) {
+      return (str || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    /***********************
+     * Sugerencias (con reglas)
+     ***********************/
+    function fillSuggestionsWithRules() {
+      const usedDishes = new Set(); // no repetir plato en toda la semana
+      const menu = getMenuState();
+
+      // COMIDAS: no repetir plato, y no misma categoría en días consecutivos
+      let prevCatLunch = null;
+      for (let day = 0; day < 7; day++) {
+        const options = shuffle(SUGGESTIONS.comida).filter(o => {
+          if (usedDishes.has(o.name)) return false;
+          if (prevCatLunch && o.category === prevCatLunch) return false;
+          return true;
+        });
+
+        const pick = options[0] || shuffle(SUGGESTIONS.comida).find(o => !usedDishes.has(o.name));
+        if (!pick) break;
+
+        menu.comida[day] = pick.name;
+        usedDishes.add(pick.name);
+        prevCatLunch = pick.category;
+      }
+
+      // CENAS: no carbs, no repetir plato, no misma categoría consecutiva, y al menos una cena pescado (salmón o atún)
+      let prevCatDinner = null;
+      let fishDinnerPlaced = false;
+      const fishDay = Math.floor(Math.random() * 7);
+
+      for (let day = 0; day < 7; day++) {
+        const mustFishToday = (day === fishDay);
+
+        const base = shuffle(SUGGESTIONS.cena).filter(o => {
+          if (usedDishes.has(o.name)) return false;
+          if (prevCatDinner && o.category === prevCatDinner) return false;
+          if (containsAny(o.name, DINNER_CARB_WORDS)) return false;
+          if (mustFishToday && o.category !== "pescado") return false;
+          return true;
+        });
+
+        let pick = base[0];
+
+        if (!pick && mustFishToday) {
+          pick = shuffle(SUGGESTIONS.cena).find(o =>
+            o.category === "pescado" &&
+            !usedDishes.has(o.name) &&
+            !containsAny(o.name, DINNER_CARB_WORDS) &&
+            (!prevCatDinner || o.category !== prevCatDinner)
+          );
+        }
+
+        if (!pick) {
+          pick = shuffle(SUGGESTIONS.cena).find(o =>
+            !usedDishes.has(o.name) &&
+            !containsAny(o.name, DINNER_CARB_WORDS)
+          );
+        }
+
+        if (!pick) break;
+
+        menu.cena[day] = pick.name;
+        usedDishes.add(pick.name);
+        prevCatDinner = pick.category;
+        if (pick.category === "pescado") fishDinnerPlaced = true;
+      }
+
+      // Garantía extra: al menos una cena con salmón o atún
+      if (!fishDinnerPlaced) {
+        const fishOptions = SUGGESTIONS.cena.filter(o =>
+          o.category === "pescado" &&
+          (normalize(o.name).includes("salmon") || normalize(o.name).includes("atun")) &&
+          !containsAny(o.name, DINNER_CARB_WORDS)
+        );
+
+        let fishPick = fishOptions.find(o => !usedDishes.has(o.name)) || fishOptions[0];
+        if (fishPick) {
+          for (let day = 0; day < 7; day++) {
+            if (normalize(menu.cena[day]).includes("salmon") || normalize(menu.cena[day]).includes("atun")) {
+              fishDinnerPlaced = true;
+              break;
+            }
+            if (menu.cena[day]) usedDishes.delete(menu.cena[day]);
+            menu.cena[day] = fishPick.name;
+            usedDishes.add(fishPick.name);
+            fishDinnerPlaced = true;
+            break;
+          }
+        }
+      }
+
+      setMenuState(menu);
+      saveMenu();
+    }
+
+    /***********************
+     * Acciones UI
+     ***********************/
+    function clearAll() {
+      for (const el of getInputs()) el.value = "";
+      saveMenu();
+      renderShoppingList({ items: [], dishesCount: 0 });
+    }
+
+    async function copyShoppingListToClipboard() {
+      const items = Array.from(document.querySelectorAll("#shoppingList li span:first-child"))
+        .map(s => s.textContent.trim())
+        .filter(Boolean);
+
+      if (items.length === 0) {
+        alert("No hay lista para copiar. Genera la lista primero.");
+        return;
+      }
+
+      const text = "Lista de la compra\n" + items.map(i => "• " + i).join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        alert("Lista copiada al portapapeles.");
+      } catch {
+        prompt("Copia manualmente tu lista:", text);
+      }
+    }
+
+    /***********************
+     * Inicialización
+     ***********************/
+    (function init() {
+      // 1) Render tabla
+      renderMenuTable();
+
+      // 2) Cargar menú y aplicar
+      const saved = loadMenu();
+      if (saved) setMenuState(saved);
+
+      // 3) Guardado automático
+      for (const el of getInputs()) {
+        el.addEventListener("input", () => saveMenu());
+      }
+
+      // 4) Diccionario
+      const dictEditor = document.getElementById("dictEditor");
+      const dictStatus = document.getElementById("dictStatus");
+      let dictObj = loadDict();
+      dictEditor.value = JSON.stringify(dictObj, null, 2);
+
+      // 5) Botones
+      document.getElementById("btnSuggest").addEventListener("click", () => {
+        fillSuggestionsWithRules();
+      });
+
+      document.getElementById("btnClear").addEventListener("click", () => {
+        if (confirm("¿Seguro que quieres limpiar toda la tabla?")) clearAll();
+      });
+
+      document.getElementById("btnBuildList").addEventListener("click", () => {
+        try {
+          dictObj = JSON.parse(dictEditor.value);
+        } catch {
+          toast(dictStatus, "El diccionario JSON tiene un error. Corrígelo o pulsa “Restaurar”.", false);
+          return;
+        }
+        const result = buildShoppingList(getMenuState(), dictObj);
+        renderShoppingList(result);
+      });
+
+      document.getElementById("btnCopyList").addEventListener("click", () => {
+        copyShoppingListToClipboard();
+      });
+
+      document.getElementById("btnResetDict").addEventListener("click", () => {
+        if (!confirm("¿Restaurar el diccionario por defecto?")) return;
+        dictObj = structuredClone(DEFAULT_DICT);
+        dictEditor.value = JSON.stringify(dictObj, null, 2);
+        saveDict(dictObj);
+        toast(dictStatus, "Diccionario restaurado.", true);
+      });
+
+      document.getElementById("btnSaveDict").addEventListener("click", () => {
+        try {
+          dictObj = JSON.parse(dictEditor.value);
+          saveDict(dictObj);
+          toast(dictStatus, "Diccionario guardado. La lista de la compra usará esta versión.", true);
+        } catch {
+          toast(dictStatus, "JSON inválido. Revisa comas, comillas y corchetes.", false);
+        }
+      });
+
+      toast(dictStatus, "Puedes editar y guardar este diccionario para personalizar la lista.", true);
+    })();
+  </script>
+</body>
+</html>
